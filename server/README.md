@@ -19,7 +19,7 @@ TouchDeck 的 P2P 信令服务：负责 WebSocket 房间管理、SDP/ICE 信令�
 ## 部署
 
 1. 解压发行包到 `/opt/touchdeck-signal/`。
-2. 在 `/etc/touchdeck-signal/security.env` 配置 TURN 临时凭据所需环境变量，不把密钥写入仓库或命令输出。
+2. 在 `/etc/touchdeck-signal/security.env` 配置 `TOUCHDECK_TURN_HOST`、可选的 `TOUCHDECK_TURN_PORT` / `TOUCHDECK_STUN_URLS`，以及 TURN 临时凭据所需环境变量；不把 shared secret 写入仓库或命令输出。
 3. 创建运行用户：`useradd -r -s /usr/sbin/nologin touchsignal`。
 4. 安装 systemd 单元并启动：
 
@@ -43,6 +43,7 @@ location /signal {
 ## 当前运行参数
 
 - 端口：`signal.mjs` 内 `PORT = 8790`。
+- ICE 地址由信令统一下发：`TOUCHDECK_TURN_HOST` 默认指向当前 NovixLink 主机，`TOUCHDECK_TURN_PORT` 默认 `3478`；`TOUCHDECK_STUN_URLS` 可用逗号分隔覆盖默认 STUN 地址。Windows 与 Android 客户端不再保存服务器 IP。
 - Host 在线期间房间滚动续期；Host 信令断开后保留 90 秒恢复窗口。
 - Host 身份、设备凭据哈希和活动一次性密钥哈希由 systemd `StateDirectory` 持久化到 `/var/lib/touchdeck-signal/device-registry.json`；目录 `0700`、文件 `0600`。
 - 生产设置 `TOUCHDECK_DEVICE_STORE_REQUIRED=1`：状态文件缺失、损坏或 schema 不兼容时拒绝启动，不静默退回空登记。

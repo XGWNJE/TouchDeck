@@ -23,6 +23,7 @@ interface Peer { pc: RTCPeerConnection; channel: RTCDataChannel | null; lastPing
 let ws: WebSocket | null = null;
 let roomCode: string | null = null;
 let turnCfg: TurnCfg | null = null;
+let stunUrls: string[] = [];
 let stopped = true;
 let attempts = 0;
 let pairExpiryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -159,6 +160,7 @@ function handleSignal(msg: any): void {
   if (msg.type === "room") {
     roomCode = msg.code;
     turnCfg = msg.turn;
+    stunUrls = Array.isArray(msg.stunUrls) ? msg.stunUrls.filter((url: unknown): url is string => typeof url === "string" && url.startsWith("stun:")) : [];
     const pairingKey = typeof msg.pairKey === "string"
       ? (rememberPairKey(msg.pairKey, msg.pairTtlMs), msg.pairKey)
       : restorePairKey(msg.pairKeyActive, msg.pairTtlMs);
@@ -231,9 +233,11 @@ function handleSignal(msg: any): void {
 }
 
 function iceServers(): RTCIceServer[] {
-  const list: RTCIceServer[] = [
-    { urls: "stun:212.135.41.88:3478" },
-  ];
+  const derivedStunUrls = (turnCfg?.urls || (turnCfg?.url ? [turnCfg.url] : []))
+    .filter((url) => url.startsWith("turn:"))
+    .map((url) => `stun:${url.slice(5).split("?")[0]}`);
+  const list: RTCIceServer[] = [...new Set(stunUrls.length > 0 ? stunUrls : derivedStunUrls)]
+    .map((url) => ({ urls: url }));
   if (turnCfg) {
     list.push({ urls: turnCfg.urls || [turnCfg.url!], username: turnCfg.username, credential: turnCfg.credential });
   }

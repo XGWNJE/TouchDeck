@@ -22,7 +22,10 @@ const MAX_REGISTERED_DEVICES = 32;
 const PAIR_TTL_MS = 5 * 60 * 1000;
 const JOIN_ATTEMPT_WINDOW_MS = 60 * 1000;
 const MAX_JOIN_ATTEMPTS = 5;
-const TURN_HOST = "212.135.41.88";
+const TURN_HOST = process.env.TOUCHDECK_TURN_HOST || "192.220.56.247";
+const TURN_PORT = Number(process.env.TOUCHDECK_TURN_PORT || 3478);
+const STUN_URLS = (process.env.TOUCHDECK_STUN_URLS || `stun:${TURN_HOST}:${TURN_PORT}`)
+  .split(",").map((value) => value.trim()).filter(Boolean);
 const TURN_SHARED_SECRET = process.env.TOUCHDECK_TURN_SHARED_SECRET || "";
 const DEVICE_STORE_PATH = process.env.TOUCHDECK_DEVICE_STORE || DEFAULT_DEVICE_STORE_PATH;
 const DEVICE_STORE_REQUIRED = process.env.TOUCHDECK_DEVICE_STORE_REQUIRED === "1";
@@ -49,8 +52,12 @@ function recordFailedJoin(ip) {
 function turnCredentials() {
   if (!TURN_SHARED_SECRET) return null;
   const username = `${Math.floor(Date.now() / 1000) + 10 * 60}:${crypto.randomBytes(6).toString("hex")}`;
-  return { urls: [`turn:${TURN_HOST}:3478?transport=udp`, `turn:${TURN_HOST}:3478?transport=tcp`], username,
+  return { urls: [`turn:${TURN_HOST}:${TURN_PORT}?transport=udp`, `turn:${TURN_HOST}:${TURN_PORT}?transport=tcp`], username,
     credential: crypto.createHmac("sha1", TURN_SHARED_SECRET).update(username).digest("base64") };
+}
+
+function iceConfig() {
+  return { stunUrls: STUN_URLS, turn: turnCredentials() };
 }
 
 const rooms = new Map(); // code -> { host, clients: Map<clientId, ws>, expires, graceTimer }
@@ -152,7 +159,7 @@ wss.on("connection", (ws, req) => {
           roomCode = want; role = "host";
           send(ws, { type: "room", code: want, role, hostFingerprint: r.hostFingerprint,
             pairKeyActive: Boolean(r.pairKeyHash && Date.now() <= r.pairExpires),
-            pairTtlMs: Math.max(0, r.pairExpires - Date.now()), turn: turnCredentials() });
+            pairTtlMs: Math.max(0, r.pairExpires - Date.now()), ...iceConfig() });
           for (const cws of r.clients.values()) send(cws, { type: "host-back" });
           // 把存活的 client 重新通告给 host（host 侧按 clientId 去重）
           for (const cid of r.clients.keys()) send(ws, { type: "peer", peer: "client", clientId: cid, paired: false });
@@ -196,7 +203,7 @@ wss.on("connection", (ws, req) => {
       send(ws, { type: "room", code, role, ...(pairKey ? { pairKey } : {}),
         pairKeyActive: Boolean(registered.pairKeyHash && Date.now() <= registered.pairExpires),
         pairTtlMs: pairKey ? PAIR_TTL_MS : Math.max(0, registered.pairExpires - Date.now()),
-        hostFingerprint: fingerprint(msg.hostKey), turn: turnCredentials() });
+        hostFingerprint: fingerprint(msg.hostKey), ...iceConfig() });
       return;
     }
 
@@ -287,7 +294,7 @@ wss.on("connection", (ws, req) => {
       clientId = newClientId();
       r.clients.set(clientId, ws);
       roomCode = String(msg.code); role = "client";
-      send(ws, { type: "room", code: roomCode, role, clientId, deviceKey, hostFingerprint: r.hostFingerprint, turn: turnCredentials() });
+      send(ws, { type: "room", code: roomCode, role, clientId, deviceKey, hostFingerprint: r.hostFingerprint, ...iceConfig() });
       console.log(`[signal] room ${roomCode} client ${clientId} joined (${r.clients.size}/${MAX_CLIENTS})`);
       // host 在宽限期（不在线）时不通告，reclaim 时会统一补通告
       if (r.host) send(r.host, { type: "peer", peer: "client", clientId, paired });

@@ -74,7 +74,7 @@ v0.2.2「远程触控指令可靠性闭环」和 v0.2.3「安全配对」已完�
 ## 当前 P2P 事实
 
 - 信令地址：`wss://api.xgwnje.cn/signal`。
-- TURN 服务：`212.135.41.88:3478`，由信令服务下发配置。
+- TURN/STUN 服务当前运行于 NovixLink 主机；具体地址由信令服务环境配置并统一下发，以 `D:\ObjectCode\Server-infra\CURRENT.md` 为实时事实源。
 - 一个房间目前支持 1 个 Host 和最多 8 个 Client。
 - 信令断线、WebRTC 半开和 Host 闪断已有重连机制；Host 在线时房间滚动续期，不再由固定 30 分钟 TTL 中断连续使用。
 - Android 已发送版本化 `action` 消息、UUID `requestId` 和 `buttonId`；Host 返回定向 `action-result`。

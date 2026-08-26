@@ -14,6 +14,8 @@ const deviceStore = join(testDirectory, "devices.json");
 const server = spawn(process.execPath, ["signal.mjs"], {
   cwd: new URL("..", import.meta.url),
   env: { ...process.env, PORT: String(port), TOUCHDECK_TURN_SHARED_SECRET: "test-turn-secret-not-for-production",
+    TOUCHDECK_TURN_HOST: "turn.test.invalid", TOUCHDECK_TURN_PORT: "5349",
+    TOUCHDECK_STUN_URLS: "stun:stun-a.test.invalid:3478, stun:stun-b.test.invalid:3478",
     TOUCHDECK_DEVICE_STORE: deviceStore },
   stdio: ["ignore", "ignore", "pipe"],
 });
@@ -79,6 +81,11 @@ test("signal service supports one-time multi-device pairing without breaking dev
   assert.match(created.hostFingerprint, /^[A-F0-9]{16}$/);
   assert.match(created.turn.username, /^\d+:[a-f0-9]+$/);
   assert.ok(created.turn.credential.length > 20);
+  assert.deepEqual(created.stunUrls, ["stun:stun-a.test.invalid:3478", "stun:stun-b.test.invalid:3478"]);
+  assert.deepEqual(created.turn.urls, [
+    "turn:turn.test.invalid:5349?transport=udp",
+    "turn:turn.test.invalid:5349?transport=tcp",
+  ]);
 
   const firstPeer = waitForMessage(host, (message) => message.type === "peer");
   const first = await connect({ type: "join-room", code: created.code, pairKey: created.pairKey });

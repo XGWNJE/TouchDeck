@@ -186,6 +186,8 @@
 ## P2P 直连
 
 - Android 是 Client，Windows 是 Host；按键只走 WebRTC DataChannel，信令服务不转发按键。
+- 2026-08-26 迁移后，TURN 主机、端口和 STUN URL 由信令服务环境集中配置并随房间响应下发；Windows 与 Android 不再写死服务器 IP。新客户端连接尚未升级的旧信令时，会从其 TURN URL 推导 STUN 地址。
+- 2026-08-26 NovixLink 公网验收：WSS 创建房间、首次配对和设备凭据重连成功；新 TURN 的 UDP/TCP STUN 响应正常，临时凭据的 client-to-client relay 发送/接收 2/2、丢包 0。真实 Windows Host + Android DataChannel 和动作执行仍需真机复验。
 - Client 必须先创建 DataChannel 再创建 offer，否则 SDP 不包含 application 段。
 - WebRTC `PeerConnectionFactory` 必须长持有；Android 必须声明网络状态权限，否则可能触发 native 崩溃。
 - 双端使用应用层 ping/pong 判断半开连接；ICE 短暂抖动不应因为单次状态变化就拆除健康通道。

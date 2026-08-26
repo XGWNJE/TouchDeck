@@ -141,6 +141,7 @@ class P2PClient(
     private var factory: PeerConnectionFactory? = null
     private var channel: DataChannel? = null
     private var turn: JSONObject? = null
+    private var stunUrls: List<String> = emptyList()
     @Volatile
     private var closed = false
     @Volatile
@@ -221,6 +222,11 @@ class P2PClient(
                     onHostFingerprint(value)
                 }
                 turn = msg.optJSONObject("turn")
+                stunUrls = msg.optJSONArray("stunUrls")?.let { urls ->
+                    (0 until urls.length()).mapNotNull { index ->
+                        urls.optString(index).takeIf { it.startsWith("stun:") }
+                    }
+                } ?: emptyList()
                 attempts = 0 // 进房才算连上，重置退避
                 onState("ready")
                 setupPeer()
@@ -508,10 +514,15 @@ class P2PClient(
     }
 
     private fun iceServers(): List<PeerConnection.IceServer> {
-        val list = mutableListOf(
-            PeerConnection.IceServer.builder("stun:212.135.41.88:3478").createIceServer()
-        )
         val t = turn
+        val derivedStunUrls = t?.optJSONArray("urls")?.let { urls ->
+            (0 until urls.length()).mapNotNull { index ->
+                urls.optString(index).takeIf { it.startsWith("turn:") }
+                    ?.substringBefore('?')?.replaceFirst("turn:", "stun:")
+            }
+        } ?: emptyList()
+        val list = (if (stunUrls.isNotEmpty()) stunUrls else derivedStunUrls).distinct()
+            .mapTo(mutableListOf()) { url -> PeerConnection.IceServer.builder(url).createIceServer() }
         if (t != null) {
             val arr = t.optJSONArray("urls")
             if (arr != null) {
