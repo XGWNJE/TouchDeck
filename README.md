@@ -2,7 +2,7 @@
 
 <img src="src/assets/app-icon.png" alt="TouchDeck" width="96" />
 
-# TouchDeck
+# TouchDeck（停止维护 设计达不到预期）
 
 面向 Codex 等桌面 GUI 编程 Agent 的平板触控操作层。
 
